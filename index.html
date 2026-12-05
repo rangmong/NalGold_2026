@@ -883,7 +883,7 @@ let _idbPromise = null;
 function getReceiptDB() {
   if (_idbPromise) return _idbPromise;
   _idbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open('outcast_receipts_db', 1);
+    const req = indexedDB.open('nalgolde_receipts_db', 1);
     req.onupgradeneeded = e => { e.target.result.createObjectStore('receipts'); };
     req.onsuccess = e => resolve(e.target.result);
     req.onerror = e => { _idbPromise = null; reject(e.target.error); };
@@ -931,7 +931,7 @@ async function clearReceiptDB() {
   }
   // DB 자체 삭제
   await new Promise((resolve, reject) => {
-    const req = indexedDB.deleteDatabase('outcast_receipts_db');
+    const req = indexedDB.deleteDatabase('nalgolde_receipts_db');
     req.onsuccess = () => resolve();
     req.onerror = () => reject(req.error);
     req.onblocked = () => resolve(); // 다른 탭이 막더라도 계속 진행
@@ -1070,9 +1070,9 @@ let state = {
   settings: { theme: 'light', sheetsUrl: '', titleEmoji: '🕊️', activeTab: 'home' }
 };
 
-function saveState() { localStorage.setItem('outcast_app_state', JSON.stringify(state)); }
+function saveState() { localStorage.setItem('nalgolde_app_state', JSON.stringify(state)); }
 function loadState() {
-  const s = localStorage.getItem('outcast_app_state');
+  const s = localStorage.getItem('nalgolde_app_state');
   if (s) { try { state = Object.assign(state, JSON.parse(s)); } catch(e){} }
   // 전체 카드 날짜→시간 순 정렬 + stamp id 마이그레이션
   if (state.rewatchCards) {
@@ -1130,10 +1130,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // 앱 버전 표시
   if ('caches' in window) {
     caches.keys().then(keys => {
-      const key = keys.find(k => /^outcast-v/.test(k));
+      const key = keys.find(k => /^nalgolde-v/.test(k));
       const el = document.getElementById('app-version-lbl');
       if (el && key) {
-        const ver = key.replace(/^outcast-v/, '');
+        const ver = key.replace(/^nalgolde-v/, '');
         el.textContent = `v${ver}`;
       }
     }).catch(() => {});
@@ -3359,7 +3359,7 @@ function backupData() {
   const blob = new Blob([json], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `outcast_backup_${new Date().toLocaleDateString('sv-SE')}.json`;
+  a.download = `nalgolde_backup_${new Date().toLocaleDateString('sv-SE')}.json`;
   a.click();
   showToast('💾 백업 파일이 다운로드됩니다');
 }
