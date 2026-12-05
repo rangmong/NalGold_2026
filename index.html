@@ -48,14 +48,14 @@
 [data-theme="dark"] .seatmap-seat:hover::after,[data-theme="dark"] .seatmap-seat:active::after{background:#e4eef0;color:#0b1519}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{height:100%;overflow:hidden}
-body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;font-size:14px;line-height:1.5;background:var(--bg);color:var(--text);max-width:480px;margin:0 auto;height:100%;display:flex;flex-direction:column;overflow:hidden}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;font-size:14px;line-height:1.5;background:var(--bg);color:var(--text);width:100%;min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden}
 /* Header */
-.app-header{flex-shrink:0;width:100%;background:var(--surface);border-bottom:1px solid var(--border);padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;z-index:100;box-shadow:var(--shadow)}
-.app-title{font-size:20px;font-weight:800;color:var(--primary);letter-spacing:-0.5px}
+.app-header{flex-shrink:0;width:100%;background:var(--surface);border-bottom:1px solid var(--border);padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:100;box-shadow:var(--shadow)}
+.app-title{flex:1;min-width:0;font-size:clamp(13px,5vw,20px);font-weight:800;color:var(--primary);letter-spacing:-0.5px}
 .btn-add-record{background:var(--primary);color:#fff;border:none;border-radius:22px;padding:0 18px;height:38px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;flex-shrink:0;touch-action:manipulation}
 /* Bottom nav */
-.bottom-nav{flex-shrink:0;width:100%;background:var(--nav);border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom,0)}
-.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 4px 8px;min-height:var(--touch);cursor:pointer;border:none;background:none;color:var(--text2);font-size:10px;font-weight:700;transition:color .2s;gap:2px;touch-action:manipulation}
+.bottom-nav{flex-shrink:0;width:100%;background:var(--nav);border-top:1px solid var(--border);display:flex;z-index:100;padding:0 env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+.nav-item{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:10px 4px 8px;min-height:var(--touch);cursor:pointer;border:none;background:none;color:var(--text2);font-size:10px;font-weight:700;transition:color .2s;gap:2px;touch-action:manipulation}
 .nav-item.active{color:var(--primary)}
 .nav-icon{font-size:22px;line-height:1}
 /* Main */
@@ -563,10 +563,18 @@ input:checked+.toggle-slider::before{transform:translateX(24px)}
       <div id="f-show-sched-info-content" style="margin-top:4px"></div>
     </div>
 
+    <div class="form-group">
+      <label class="form-label">층</label>
+      <select class="form-select" id="f-seat-floor" onchange="onSeatFloorChange()">
+        <option value="">전체</option>
+        <option value="1층">1층 (A~N열)</option>
+        <option value="2층">2층 (O~T열)</option>
+      </select>
+    </div>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">좌석 열</label>
-        <input class="form-input" id="f-seat-row" type="text" placeholder="예: A" maxlength="3" style="text-transform:uppercase">
+        <select class="form-select" id="f-seat-row" onchange="onSeatRowChange()"></select>
       </div>
       <div class="form-group">
         <label class="form-label">좌석 번호</label>
@@ -1018,6 +1026,63 @@ const SEAT_LAYOUT = {
     ] },
   ]
 };
+
+// 좌석 열 문자로 소속 층/행 정의 찾기
+function findRowDef(rowLetter) {
+  if (!rowLetter) return null;
+  for (const floor of SEAT_LAYOUT.floors) {
+    for (const def of floor.rows) {
+      if (def && def.row === rowLetter) return { floorName: floor.name, def };
+    }
+  }
+  return null;
+}
+
+// 특정 열의 유효 좌석 번호 범위 [min, max]
+function getRowNumRange(rowLetter) {
+  const found = findRowDef(rowLetter);
+  if (!found) return null;
+  const bounds = [found.def.l, found.def.c, found.def.r].filter(Boolean);
+  if (!bounds.length) return null;
+  return [Math.min(...bounds.map(b => b[0])), Math.max(...bounds.map(b => b[1]))];
+}
+
+// 층 선택에 따라 "좌석 열" select 옵션을 채움 (floorFilter 미지정 시 전체 층 optgroup)
+function populateSeatRowSelect(floorFilter = '', keepValue = '') {
+  const sel = document.getElementById('f-seat-row');
+  if (!sel) return;
+  let html = '<option value="">선택</option>';
+  SEAT_LAYOUT.floors.forEach(floor => {
+    if (floorFilter && floor.name !== floorFilter) return;
+    const rows = floor.rows.filter(Boolean);
+    if (!rows.length) return;
+    html += `<optgroup label="${floor.name}">` +
+      rows.map(def => `<option value="${def.row}">${def.row}열</option>`).join('') +
+      '</optgroup>';
+  });
+  sel.innerHTML = html;
+  sel.value = (keepValue && [...sel.options].some(o => o.value === keepValue)) ? keepValue : '';
+}
+
+function onSeatFloorChange() {
+  populateSeatRowSelect(document.getElementById('f-seat-floor').value);
+  onSeatRowChange();
+}
+
+// 선택된 열의 유효 번호 범위를 "좌석 번호" 입력에 반영
+function onSeatRowChange() {
+  const numEl = document.getElementById('f-seat-num');
+  const range = getRowNumRange(document.getElementById('f-seat-row').value);
+  if (range) {
+    numEl.min = range[0];
+    numEl.max = range[1];
+    numEl.placeholder = `${range[0]}~${range[1]}`;
+  } else {
+    numEl.removeAttribute('min');
+    numEl.max = 50;
+    numEl.placeholder = '예: 5';
+  }
+}
 
 // 1·2층 통합 좌석 그리드 HTML. seatFn(rowKey, num, tipLabel) → 좌석 div HTML
 function buildSeatGridHtml(seatFn) {
@@ -1554,8 +1619,11 @@ function openScheduleAddModal(editId = null, preCardId = null) {
     document.getElementById('f-date').value = s.date;
     document.getElementById('f-holiday').checked = !!s.isHoliday;
     updateTimeSelect('f-date', 'f-time', 'f-holiday', s.time);
-    document.getElementById('f-seat-row').value = s.seatRow;
+    const editFloor = (findRowDef(s.seatRow) || {}).floorName || '';
+    document.getElementById('f-seat-floor').value = editFloor;
+    populateSeatRowSelect(editFloor, s.seatRow);
     document.getElementById('f-seat-num').value = s.seatNum;
+    onSeatRowChange();
     document.getElementById('f-cast-narziss').value = s.narziss || '';
     document.getElementById('f-cast-goldmund').value = s.goldmund || '';
     document.getElementById('f-event').value = s.event || '';
@@ -1568,8 +1636,10 @@ function openScheduleAddModal(editId = null, preCardId = null) {
     document.getElementById('f-date').value = new Date().toLocaleDateString('sv-SE');
     document.getElementById('f-holiday').checked = false;
     updateTimeSelect('f-date', 'f-time', 'f-holiday');
-    document.getElementById('f-seat-row').value = '';
+    document.getElementById('f-seat-floor').value = '';
+    populateSeatRowSelect('', '');
     document.getElementById('f-seat-num').value = '';
+    onSeatRowChange();
     document.getElementById('f-cast-narziss').value = '';
     document.getElementById('f-cast-goldmund').value = '';
     document.getElementById('f-event').value = '';
